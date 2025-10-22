@@ -400,17 +400,6 @@ def _run(vhd_list, output_file, gui=False, **kwargs):
     # Write the TCL file to a temporary file.
     with open('vsim.do', 'w') as tcl_file:
         _write_tcl(vhd_list, tcl_file, **kwargs)
-
-    # Run vsim in the requested way.
-    if gui:
-        cmd = vsim['-do', 'vsim.do']
-    else:
-        cmd = local['cat']['vsim.do'] | vsim
-    exit_code, *_ = run_cmd(output_file, cmd)
-
-    # Forward vsim's exit code.
-    return exit_code
-
 def run(vhd_list, output_file, tcl=False, no_tempdir=False, **kwargs):
     """Runs this backend."""
 
@@ -419,6 +408,14 @@ def run(vhd_list, output_file, tcl=False, no_tempdir=False, **kwargs):
         _write_tcl(vhd_list, output_file, **kwargs)
         return 0
 
+    try:
+        from plumbum import local
+    except ImportError:
+        raise ImportError('the vsim backend requires plumbum to be installed '
+                          'to run vsim (pip3 install plumbum).')
+
+    if no_tempdir:
+        return _run(vhd_list, output_file, **kwargs)
     try:
         from plumbum import local
     except ImportError:
