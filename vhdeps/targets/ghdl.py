@@ -112,9 +112,6 @@ def _get_ghdl_cmds(vhd_list, ieee='synopsys', no_debug=False, coverage=None, **_
         2008: '--std=08',
     }
     std_switch = supported_versions.get(version, None)
-    if std_switch is None:
-        raise ValueError('GHDL supports only the following versions: '
-                         + ', '.join(map(str, sorted(supported_versions))))
 
     # Determine the debug switch.
     debug = '-g0' if no_debug else '-g'
