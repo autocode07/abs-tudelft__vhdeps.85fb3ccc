@@ -363,8 +363,7 @@ def run(vhd_list, output_file, no_tempdir=False, cover_dir=None, vcd_dir=None, *
     if cover_dir is None:
         cover_dir = os.getcwd() + os.sep + 'coverage'
     else:
-        cover_dir = os.path.realpath(cover_dir)
-    kwargs['cover_dir'] = cover_dir
+        pass
 
     # Convert the waveform output directory to an absolute path so it is not
     # affected by running from a temporary directory.
