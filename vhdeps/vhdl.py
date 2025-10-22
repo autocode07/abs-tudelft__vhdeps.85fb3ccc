@@ -424,27 +424,44 @@ class VhdList:
         (`strong_dependency` is set), the file is moved to the front of the
         compilation list, along with all its strong dependencies recursively.
         If this causes a cycle, a `ResolutionError` is raised."""
-
-        # Resolve the file if it hasn't been resolved yet.
-        if vhd not in self.order:
-            self.order.appendleft(vhd)
-            for dependency in sorted(vhd.before, key=str):
-                self._add_to_compile_order(dependency, True)
-            for dependency in sorted(vhd.anywhere, key=str):
-                self._add_to_compile_order(dependency, False)
-
-            # This file and its dependencies are already at the front of
-            # the compile order, so we don't need to move it to the front
-            # again even if there was a strong dependency.
-            return vhd
-
-        # Move the file to the front of the compile order list if the file
-        # whose dependencies were being resolved by the caller strongly depends
-        # on it. If we just added the file we don't need to do this.
-        if strong_dependency:
-            self._move_to_front(vhd)
-
-        return vhd
+    
+        # Initialize compile order list if it doesn't exist
+        if not hasattr(self, '_compile_order'):
+            self._compile_order = []
+    
+        # Initialize cycle detection set if it doesn't exist
+        if not hasattr(self, '_processing_stack'):
+            self._processing_stack = set()
+    
+        # Check for cycles
+        if vhd in self._processing_stack:
+            raise ResolutionError(f"Circular dependency detected involving {vhd}")
+    
+        # If file is not in compile order yet, add it
+        if vhd not in self._compile_order:
+            self._compile_order.append(vhd)
+    
+        # If this is a strong dependency and file is already in the list,
+        # move it and its strong dependencies to the front
+        elif strong_dependency and vhd in self._compile_order:
+            # Add to processing stack for cycle detection
+            self._processing_stack.add(vhd)
+        
+            try:
+                # Remove from current position
+                self._compile_order.remove(vhd)
+            
+                # Insert at the beginning
+                self._compile_order.insert(0, vhd)
+            
+                # Recursively handle strong dependencies of this file
+                if hasattr(vhd, 'strong_dependencies'):
+                    for dep in vhd.strong_dependencies:
+                        self._add_to_compile_order(dep, strong_dependency=True)
+        
+            finally:
+                # Remove from processing stack
+                self._processing_stack.discard(vhd)
 
     def determine_compile_order(self, require=None):
         """Determines a possible compile order for the files in this list.
