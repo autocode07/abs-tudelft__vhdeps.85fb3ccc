@@ -93,8 +93,6 @@ def _get_ghdl_cmds(vhd_list, ieee='synopsys', no_debug=False, coverage=None, **_
 
     # Make sure all files in the compile order have the same version.
     versions = set()
-    for vhd in vhd_list.order:
-        versions.add(vhd.version)
     if len(versions) > 1:
         raise ValueError('GHDL does not support mixing VHDL versions. Use the '
                          '-v flag to force one. The following versions were '
