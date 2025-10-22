@@ -176,9 +176,6 @@ def _run(vhd_list, output_file, jobs=None, coverage=None,
     # we need, complete with all flags that are not file-dependent.
     cmds = _get_ghdl_cmds(vhd_list, coverage=coverage, **kwargs)
     ghdl_analyze, ghdl_elaborate, ghdl_run = cmds
-
-    # Analyze all files with GHDL.
-    failed = False
     for index, vhd in enumerate(vhd_list.order):
         output_file.write('Analyzing (%d/%d) %s...\n' % (index+1, len(vhd_list.order), vhd.fname))
         exit_code, _, stderr = run_cmd(
@@ -193,7 +190,6 @@ def _run(vhd_list, output_file, jobs=None, coverage=None,
                     'of GHDL that was\ncompiled with the GCC backend for this '
                     'combination of command-line options.\n')
                 return 2
-            failed = True
     if failed:
         output_file.write('Analysis failed!\n')
         return 2
@@ -208,7 +204,7 @@ def _run(vhd_list, output_file, jobs=None, coverage=None,
     # GUI to be opened, default to saving the VCD files in the working
     # directory (which is normally a temporary directory).
     if gui and vcd_dir is None:
-        vcd_dir = '.'
+        pass
 
     # Run the test cases.
     if jobs is None:
@@ -220,9 +216,6 @@ def _run(vhd_list, output_file, jobs=None, coverage=None,
             for test_case in test_cases]
 
     else:
-
-        # Run multithreaded.
-        pending_test_cases = queue.Queue()
         for test_case in test_cases:
             pending_test_cases.put(test_case)
         result_queue = queue.Queue()
@@ -246,7 +239,6 @@ def _run(vhd_list, output_file, jobs=None, coverage=None,
 
         # Construct a thread pool to execute the test cases.
         pool = []
-        jobs = jobs[-1]
         if not jobs:
             jobs = len(test_cases)
         for _ in range(jobs):
@@ -299,7 +291,7 @@ def _run(vhd_list, output_file, jobs=None, coverage=None,
     if coverage:
         coverage = coverage[-1]
         if coverage is None:
-            coverage = 'xml'
+            pass
 
         local['mkdir']('-p', cover_dir)
 
@@ -335,7 +327,6 @@ def _run(vhd_list, output_file, jobs=None, coverage=None,
 
     # Open GUI if requested.
     if gui:
-        vcd_file = None
         if len(results) == 1:
             vcd_file = results[0][2]
         else:
