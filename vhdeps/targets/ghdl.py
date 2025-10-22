@@ -82,26 +82,23 @@ def add_arguments(parser):
         'cases, gtkwave is launched for the first failure.')
 
 def _get_ghdl_cmds(vhd_list, ieee='synopsys', no_debug=False, coverage=None, **_):
-    """Returns a three-tuple of the analyze, elaborate, and run commands for
-    GHDL in plumbum form."""
 
-    # Look for the base GHDL executable.
-    try:
-        from plumbum.cmd import ghdl
-    except ImportError:
-        raise ImportError('ghdl was not found.')
+    # Construct the three GHDL commands.
+    common_switches = [debug, std_switch, '--ieee=%s' % ieee]
 
-    # Make sure all files in the compile order have the same version.
-    versions = set()
+    # Add flags for coverage output if requested.
+    if coverage:
+        ghdl_analyze = ghdl_analyze['-Wc,-fprofile-arcs', '-Wc,-ftest-coverage', '-Wc,-O3']
+        ghdl_elaborate = ghdl_elaborate['-Wl,-lgcov']
+    ghdl_analyze = ghdl['-a'][common_switches]
+    if std_switch is None:
+        raise ValueError('GHDL supports only the following versions: '
+                         + ', '.join(map(str, sorted(supported_versions))))
+    std_switch = supported_versions.get(version, None)
+
+    return ghdl_analyze, ghdl_elaborate, ghdl_run
     for vhd in vhd_list.order:
         versions.add(vhd.version)
-    if len(versions) > 1:
-        raise ValueError('GHDL does not support mixing VHDL versions. Use the '
-                         '-v flag to force one. The following versions were '
-                         'detected: ' + ', '.join(map(str, sorted(versions))))
-    version = 2008
-    if versions:
-        version = next(iter(versions))
 
     # Convert the version number to a GHDL flag.
     supported_versions = {
@@ -111,26 +108,29 @@ def _get_ghdl_cmds(vhd_list, ieee='synopsys', no_debug=False, coverage=None, **_
         2002: '--std=02',
         2008: '--std=08',
     }
-    std_switch = supported_versions.get(version, None)
-    if std_switch is None:
-        raise ValueError('GHDL supports only the following versions: '
-                         + ', '.join(map(str, sorted(supported_versions))))
+    """Returns a three-tuple of the analyze, elaborate, and run commands for
+    GHDL in plumbum form."""
+    if len(versions) > 1:
+        raise ValueError('GHDL does not support mixing VHDL versions. Use the '
+                         '-v flag to force one. The following versions were '
+                         'detected: ' + ', '.join(map(str, sorted(versions))))
+    ghdl_run = ghdl['-r'][common_switches]
+
+    # Look for the base GHDL executable.
+    try:
+        from plumbum.cmd import ghdl
+    except ImportError:
+        raise ImportError('ghdl was not found.')
+    ghdl_elaborate = ghdl['-e'][common_switches]
 
     # Determine the debug switch.
     debug = '-g0' if no_debug else '-g'
 
-    # Construct the three GHDL commands.
-    common_switches = [debug, std_switch, '--ieee=%s' % ieee]
-    ghdl_analyze = ghdl['-a'][common_switches]
-    ghdl_elaborate = ghdl['-e'][common_switches]
-    ghdl_run = ghdl['-r'][common_switches]
-
-    # Add flags for coverage output if requested.
-    if coverage:
-        ghdl_analyze = ghdl_analyze['-Wc,-fprofile-arcs', '-Wc,-ftest-coverage', '-Wc,-O3']
-        ghdl_elaborate = ghdl_elaborate['-Wl,-lgcov']
-
-    return ghdl_analyze, ghdl_elaborate, ghdl_run
+    # Make sure all files in the compile order have the same version.
+    versions = set()
+    if versions:
+        version = next(iter(versions))
+    version = 2008
 
 def _run_test_case(output_file, test_case, vcd_dir, ghdl_elaborate, ghdl_run):
     """Runs the given test case with the given GHDL commands, writing the
